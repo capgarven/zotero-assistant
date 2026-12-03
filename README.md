@@ -8,7 +8,7 @@
 
 Zassistant 是 Zotero 10 的条目面板插件。你可以就正在读的论文提问，也可以就一整个分组里的所有论文提问。论文以 Markdown 或 PDF 原文发给 AI。某一轮问答可以总结成 Markdown 笔记保存，下次在面板里直接阅读。
 
-插件只支持 **Zotero 10**。
+插件只支持 **Zotero 10**。从 1.0.3 起，你可以使用 ChatGPT 账号登录，通过符合条件的 ChatGPT 套餐提问，无需 OpenAI API 密钥。你也可以继续使用自己的 API 密钥。
 
 ### 安装
 
@@ -16,12 +16,20 @@ Zassistant 是 Zotero 10 的条目面板插件。你可以就正在读的论文�
 2. 安装 Python 3.10 或更新版本，以及 MarkItDown：`python3 -m pip install "markitdown[pdf]"`（Windows 上是 `python -m pip install "markitdown[pdf]"`）。只用 PDF 模式时可以不装。
    - 插件会自动查找已装好 MarkItDown 的 Python：Windows 上查 Anaconda / Miniconda 和 python.org 的安装目录；macOS 上查 Homebrew（`/opt/homebrew/bin`、`/usr/local/bin`）、python.org 安装包、conda、pyenv；最后查 `PATH`。
    - 找不到或找错时，在 设置 → Zassistant → Markdown conversion 里填入 Python 的完整路径（macOS 上可在终端用 `which python3` 查看），或点 **Detect** 自动查找。
-3. 从 [Releases](https://github.com/capgarven/zotero-assistant/releases) 下载最新的 `zotero-assistant-<版本>.xpi`，或在本目录运行 `npm run build`，得到 `dist/zotero-assistant-1.0.1.xpi`。
+3. 从[最新版本](https://github.com/capgarven/zotero-assistant/releases/latest)下载 `zotero-assistant-<版本>.xpi`，或运行 `npm run build` 在 `dist/` 中生成安装包。
 4. 在 Zotero 里打开「工具 → 插件」，点齿轮图标，选「从文件安装插件…」，选中这个 XPI，然后按提示重启。
 
 安装后，右侧条目面板的侧栏会出现 Zassistant 图标。「工具」菜单和条目工具栏里也有入口，点一下会展开面板。
 
-### 设置模型
+### 使用 ChatGPT 账号登录（Sign in with ChatGPT）
+
+1. 在 Zassistant 面板顶栏点击 **Continue with ChatGPT**，或从「设置 → Zassistant → ChatGPT」进入。
+2. 在浏览器中登录 ChatGPT，允许 Zassistant 使用你的套餐额度，然后返回 Zotero。这种方式不需要填写 Endpoint 或 Secret。
+3. 点击输入框右下角、发送按钮左边的模型菜单，选择一个 **ChatGPT · …** 模型。列表来自你的账号；选中的模型会用于下一条消息，重启后仍会保留。
+
+使用 ChatGPT 模型时，你的问题以及当前范围内的论文内容（Markdown 或 PDF）会发给 OpenAI。登录不会让插件读取你在 ChatGPT 中的历史对话。在「设置 → Zassistant → ChatGPT」中，点 **Manage usage** 可前往 ChatGPT 管理用量，点 **Sign out** 可断开本机连接。
+
+### 使用 API 密钥设置模型
 
 打开「编辑 → 设置 → Zassistant」。**Models** 列表可以保存任意多套模型，每套有自己的接口、模型和密钥。点 **Add** 新建，点 **Remove** 删除。列表里会标出能读 PDF 的模型、缺少密钥的模型，以及当前正在使用的模型。
 
@@ -50,9 +58,9 @@ Zassistant 是 Zotero 10 的条目面板插件。你可以就正在读的论文�
 
 打开一篇 PDF，或在文库里选中它，然后展开 Zassistant。面板分三部分：
 
-- **顶栏**：显示当前的论文或分组。三个按钮分别是新对话、笔记、重新加载。
+- **顶栏**：显示当前论文或分组，提供 ChatGPT 账号入口，以及新对话、笔记和重新加载按钮。
 - **对话区**：你的问题显示在带边框的框里，上方注明这次问的范围和来源。AI 的回答直接铺开显示。思考过程折叠在「Thought for …」里，点开可以查看。回答和代码块都有 **Copy** 按钮。
-- **输入框**：顶部的标签显示当前范围、选中文字、批注数和大约的 token 数。底部依次是三个下拉菜单：范围、来源、模型，以及保存笔记按钮和发送按钮。Enter 发送，Shift+Enter 换行。生成过程中按 Esc 或点停止按钮可以取消。
+- **输入框**：顶部的标签显示当前范围、选中文字、批注数和大约的 token 数。底部可调整范围和来源、保存笔记；模型选择器在右下角，紧挨发送按钮。Enter 发送，Shift+Enter 换行。生成过程中按 Esc 或点停止按钮可以取消。
 
 **范围**
 
@@ -95,7 +103,7 @@ npm run build
 
 Zassistant is an item pane plugin for Zotero 10. Ask about the paper you are reading, or about every paper in a collection. Each paper is sent to the AI as Markdown or as the original PDF. You can summarize a round of questions into a Markdown note and read it in the pane later.
 
-Zassistant supports **Zotero 10** only.
+Zassistant supports **Zotero 10** only. Starting with 1.0.3, you can sign in with ChatGPT and ask questions using an eligible ChatGPT plan without an OpenAI API key. You can still use your own API key instead.
 
 ### Install
 
@@ -103,12 +111,20 @@ Zassistant supports **Zotero 10** only.
 2. Install Python 3.10 or newer and MarkItDown: `python3 -m pip install "markitdown[pdf]"` (on Windows, `python -m pip install "markitdown[pdf]"`). You can skip this step if you only use PDF mode.
    - Zassistant looks for a Python that has MarkItDown installed. On Windows it checks the Anaconda, Miniconda, and python.org folders. On macOS it checks Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), the python.org installer, conda, and pyenv. Then it checks `PATH`.
    - If it finds none, or the wrong one, enter the full Python path in Settings → Zassistant → Markdown conversion (on macOS, `which python3` in Terminal prints it), or click **Detect**.
-3. Download the latest `zotero-assistant-<version>.xpi` from [Releases](https://github.com/capgarven/zotero-assistant/releases), or run `npm run build` in this folder to get `dist/zotero-assistant-1.0.1.xpi`.
+3. Download `zotero-assistant-<version>.xpi` from the [latest release](https://github.com/capgarven/zotero-assistant/releases/latest), or run `npm run build` to generate the XPI in `dist/`.
 4. In Zotero, open **Tools → Plugins**, click the gear icon, choose **Install Plugin From File…**, pick the XPI, and restart when asked.
 
 After you install it, a Zassistant icon appears in the side navigation of the item pane. The **Tools** menu and the items toolbar have a Zassistant entry that opens the pane.
 
-### Set up models
+### Sign in with ChatGPT
+
+1. Click **Continue with ChatGPT** in the Zassistant pane header or under **Settings → Zassistant → ChatGPT**.
+2. Sign in to ChatGPT in your browser, allow Zassistant to use your plan, then return to Zotero. You don’t need to enter an endpoint or a secret.
+3. Open the model menu at the bottom right of the composer, next to Send, and choose a **ChatGPT · …** model. The list comes from your account. Your choice applies to the next message and is remembered after a restart.
+
+When you use a ChatGPT model, Zassistant sends your question and the papers in the selected scope (Markdown or PDF) to OpenAI. Signing in does not give Zassistant access to your ChatGPT conversation history. Under **Settings → Zassistant → ChatGPT**, choose **Manage usage** to manage usage in ChatGPT, or **Sign out** to disconnect this computer.
+
+### Set up models with an API key
 
 Open **Edit → Settings → Zassistant**. The **Models** list holds as many models as you need, each with its own endpoint, model, and secret. Click **Add** to create one and **Remove** to delete one. The list marks models that read PDFs, models with no secret, and the model in use.
 
@@ -137,9 +153,9 @@ The **Prompt** is the instruction sent with every paper, and you can change it a
 
 Open a PDF, or select it in the library, then expand Zassistant. The pane has three parts:
 
-- **Header**: shows the current paper or collection. Its three buttons start a new chat, open the notes, and reload.
+- **Header**: shows the current paper or collection, with controls for your ChatGPT account, a new chat, notes, and reload.
 - **Chat**: your questions appear in boxes, each labeled with its scope and source. Answers fill the full width. The model's reasoning is folded under "Thought for …"; click it to read. Every answer and every code block has a **Copy** button.
-- **Composer**: the pills at the top show the scope, the selected text, the annotation count, and an estimated token count. Along the bottom are three menus, for scope, source, and model, then the save-note button and the send button. Press Enter to send and Shift+Enter for a new line. Press Esc or click the stop button to cancel a reply.
+- **Composer**: the pills at the top show the scope, the selected text, the annotation count, and an estimated token count. The bottom toolbar lets you change scope and source or save a note. The model picker is at the bottom right, next to Send. Press Enter to send and Shift+Enter for a new line. Press Esc or click the stop button to cancel a reply.
 
 **Scope**
 
