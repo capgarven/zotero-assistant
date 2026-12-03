@@ -6,6 +6,7 @@ var ZoteroAssistantPrefs = (function () {
     openai: "The PDF is sent inside the request, so the model sees its pages and figures. The total limit is 50 MB.",
     qwen: "The PDF is sent inside the request. Use qwen3.8-max or qwen3.8-flash, which read PDF files.",
     custom: "Check this if the service accepts PDF files as Chat Completions file parts.",
+    chatgpt: "The PDF is sent with the Responses API and counted against the ChatGPT plan. Sign in above first.",
   };
 
   function selectMenu(menu, id) {
@@ -69,7 +70,7 @@ var ZoteroAssistantPrefs = (function () {
 
     function paintHints() {
       var entry = preset(provider.value);
-      modelHint.value = entry.models.length ? "Suggested: " + entry.models.join(", ") : "";
+      modelHint.textContent = entry.models.length ? "Suggested: " + entry.models.join(", ") : "";
       pdfHint.textContent = PDF_HINTS[entry.id] || "";
     }
 
@@ -80,15 +81,19 @@ var ZoteroAssistantPrefs = (function () {
       selectMenu(provider, profile.provider);
       endpoint.value = profile.apiBase;
       model.value = profile.model;
+      model.defaultValue = profile.model;
       secret.value = profile.apiKey || "";
       temperature.value = String(profile.temperature);
       pdf.checked = !!profile.pdf;
-      status.value = "";
+      status.textContent = "";
       paintHints();
       renderList();
     }
 
     function save() {
+      if (provider.value === "chatgpt" && model.value === model.defaultValue) {
+        model.value = api.getProfile(shown).model;
+      }
       api.saveProfile({
         id: shown,
         name: name.value.trim() || autoName(provider.value, model.value.trim()),
@@ -99,6 +104,7 @@ var ZoteroAssistantPrefs = (function () {
         pdf: pdf.checked,
         apiKey: secret.value.trim(),
       });
+      model.defaultValue = model.value;
       api.setPrompt(prompt.value);
       renderList();
     }
@@ -107,9 +113,10 @@ var ZoteroAssistantPrefs = (function () {
     fill(shown);
 
     list.addEventListener("change", function () {
-      if (!list.value || list.value === shown) return;
+      var selected = list.value;
+      if (!selected || selected === shown) return;
       save();
-      fill(list.value);
+      fill(selected);
     });
     [name, endpoint, secret, temperature, prompt].forEach(function (field) {
       field.addEventListener("change", save);
@@ -144,21 +151,67 @@ var ZoteroAssistantPrefs = (function () {
         api.removeProfile(shown);
         fill(api.activeProfileId());
       } catch (error) {
-        status.value = error.message || String(error);
+        status.textContent = error.message || String(error);
       }
     });
     $("za-test").addEventListener("command", async function () {
       save();
-      status.value = "Testing…";
+      status.textContent = "Testing…";
       try {
         var reply = await api.testConnection(api.prefsForProfile(shown));
-        status.value = "Connected: " + (reply || "OK");
+        status.textContent = "Connected: " + (reply || "OK");
       } catch (error) {
-        status.value = error && error.message ? error.message : String(error);
+        status.textContent = error && error.message ? error.message : String(error);
       }
     });
     win.addEventListener("unload", save);
     initPython(doc, win, api);
+    initChatGPT(doc, api);
+  }
+
+  function initChatGPT(doc, api) {
+    var button = doc.getElementById("za-chatgpt");
+    var out = doc.getElementById("za-chatgpt-out");
+    var usage = doc.getElementById("za-chatgpt-usage");
+    var status = doc.getElementById("za-chatgpt-status");
+
+    function paint() {
+      var info = api.chatgptStatus();
+      if (info.sharing) {
+        button.label = "Signed in";
+        status.textContent = (info.name || info.email || "ChatGPT") + " · plan usage on";
+      } else if (info.signedIn) {
+        button.label = "Allow plan usage";
+        status.textContent = "Signed in, but ChatGPT plan usage is off.";
+      } else {
+        button.label = "Continue with ChatGPT";
+        status.textContent = "Not signed in.";
+      }
+      out.disabled = !info.signedIn;
+    }
+
+    button.addEventListener("command", async function () {
+      status.textContent = "Waiting for the browser…";
+      button.disabled = true;
+      try {
+        await api.signInChatGPT();
+        status.textContent = "Signed in. This model now uses your ChatGPT plan.";
+      } catch (error) {
+        status.textContent = error && error.message ? error.message : String(error);
+      } finally {
+        button.disabled = false;
+        paint();
+      }
+    });
+    out.addEventListener("command", async function () {
+      if (!Services.prompt.confirm(null, "Sign out of ChatGPT", "Remove the saved ChatGPT connection from this computer?")) return;
+      await api.signOutChatGPT();
+      paint();
+    });
+    usage.addEventListener("command", function () {
+      Zotero.launchURL("https://chatgpt.com/#settings");
+    });
+    paint();
   }
 
   function initPython(doc, win, api) {

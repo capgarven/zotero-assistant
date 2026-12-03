@@ -161,6 +161,120 @@ var ZoteroAssistantPane = (function () {
     return view;
   }
 
+  function installScrollLock(root, view) {
+    var doc = root.ownerDocument;
+    var win = doc.defaultView;
+    var scroller, section, details, resize, mounting, solo, previousTop;
+    var path = [];
+    var frame = 0;
+    var disposed = false;
+    var heightVar = "--za-pane-height";
+    var originalHeight = root.style.getPropertyValue(heightVar);
+    var originalPriority = root.style.getPropertyPriority(heightVar);
+
+    function fit() {
+      if (disposed || !scroller || !scroller.clientHeight) return;
+      // Both reader layouts and the library divide this viewport below the native item header.
+      // Measure section chrome, not the distance from the window or the current scroll offset.
+      var outer = section.getBoundingClientRect();
+      var inner = root.getBoundingClientRect();
+      var chrome = !solo && inner.height && outer.height ? Math.max(0, outer.height - inner.height) : 0;
+      var height = Math.floor(scroller.clientHeight - chrome);
+      if (height > 0 && root.style.getPropertyValue(heightVar) !== height + "px") {
+        root.style.setProperty(heightVar, height + "px");
+      }
+    }
+
+    function scheduleFit() {
+      if (!frame && !disposed) frame = win.requestAnimationFrame(function () {
+        frame = 0;
+        fit();
+      });
+    }
+
+    function release() {
+      if (!solo) return;
+      solo.remove();
+      solo = null;
+      section.classList.remove("za-solo");
+      scroller.classList.remove("za-solo-viewport");
+      path.forEach(function (node) { node.classList.remove("za-solo-path"); });
+      path.length = 0;
+      scroller.scrollTop = previousTop;
+      scheduleFit();
+    }
+
+    function engage() {
+      previousTop = scroller.scrollTop;
+      solo = el(doc, "style");
+      // A scoped stylesheet, rather than overwriting host inline styles, also handles
+      // sibling panes added/reordered while solo and Zotero's own pinned-pane padding.
+      solo.textContent =
+        ".za-solo-viewport{overflow:hidden!important;padding-block:0!important;gap:0!important}" +
+        ".za-solo-viewport::before{display:none!important}" +
+        ".za-solo-viewport>:not(.za-solo-path),.za-solo-path>:not(.za-solo-path):not(.za-root){display:none!important}" +
+        ".za-solo-viewport .za-solo-path{display:flex!important;flex-direction:column!important;" +
+        "flex:1 1 0%!important;min-height:0!important;max-height:none!important;min-width:0!important;" +
+        "overflow:hidden!important;visibility:visible!important;opacity:1!important;transition:none!important;" +
+        "margin-block:0!important;padding-block:0!important;gap:0!important}";
+      for (var node = root.parentElement; node !== scroller; node = node.parentElement) {
+        path.push(node);
+        node.classList.add("za-solo-path");
+      }
+      section.classList.add("za-solo");
+      scroller.classList.add("za-solo-viewport");
+      root.appendChild(solo);
+      scroller.scrollTop = 0;
+      fit();
+    }
+
+    function onClick(event) {
+      if (event.button !== 0 || event.detail > 1) return;
+      var button = event.target.closest && event.target.closest(".btn[data-pane]");
+      if (!button) return;
+      var nav = button.closest("item-pane-sidenav, #zotero-view-item-sidenav");
+      // Reader tabs share their sidenav. Resolve it at click time, after host mounting.
+      if (!nav || !details || (nav.container ? nav.container !== details : nav !== details.sidenav)) return;
+      if (button.dataset.pane !== section.dataset.pane) release();
+      else if (!solo && !section.hidden && scroller.contains(root)) engage();
+    }
+
+    function bind() {
+      if (disposed) return;
+      scroller = root.closest(".zotero-view-item, #zotero-view-item");
+      if (!root.isConnected || !scroller) return;
+      section = root.closest("item-pane-custom-section") || root.closest("[data-pane]");
+      if (!section || !scroller.contains(section)) return;
+      details = scroller.closest("item-details");
+      if (mounting) mounting.disconnect();
+      if (win.ResizeObserver) {
+        resize = new win.ResizeObserver(scheduleFit);
+        resize.observe(scroller);
+        var head = section.querySelector("collapsible-section > .head");
+        if (head) resize.observe(head);
+      }
+      win.addEventListener("resize", scheduleFit);
+      doc.addEventListener("click", onClick, true);
+      fit();
+      return true;
+    }
+    if (!bind()) {
+      mounting = new win.MutationObserver(bind);
+      mounting.observe(doc, { childList: true, subtree: true });
+    }
+    view.releaseScroll = function () {
+      disposed = true;
+      if (mounting) mounting.disconnect();
+      if (resize) resize.disconnect();
+      if (frame) win.cancelAnimationFrame(frame);
+      doc.removeEventListener("click", onClick, true);
+      win.removeEventListener("resize", scheduleFit);
+      release();
+      if (originalHeight) root.style.setProperty(heightVar, originalHeight, originalPriority);
+      else root.style.removeProperty(heightVar);
+    };
+  }
+
   function createView(props) {
     var doc = props.doc;
     var win = doc.defaultView;
@@ -177,10 +291,12 @@ var ZoteroAssistantPane = (function () {
     var headingTitle = el(doc, "span", "za-heading-title");
     heading.append(headingLabel, headingTitle);
     var headerActions = el(doc, "div", "za-header-actions");
+    var accountButton = el(doc, "button", "za-account", "Continue with ChatGPT");
+    accountButton.type = "button";
     var newButton = iconButton(doc, "plus", "New chat");
     var notesButton = iconButton(doc, "notes", "Notes");
     var refreshButton = iconButton(doc, "refresh", "Reload the paper or collection");
-    headerActions.append(newButton, notesButton, refreshButton);
+    headerActions.append(accountButton, newButton, notesButton, refreshButton);
     header.append(heading, headerActions);
 
     var banner = el(doc, "div", "za-banner");
@@ -188,6 +304,8 @@ var ZoteroAssistantPane = (function () {
 
     var chat = el(doc, "section", "za-chat");
     var transcript = el(doc, "div", "za-transcript");
+    transcript.tabIndex = 0;
+    transcript.setAttribute("aria-label", "Conversation");
 
     var composer = el(doc, "div", "za-composer");
     var pills = el(doc, "div", "za-pills");
@@ -196,14 +314,18 @@ var ZoteroAssistantPane = (function () {
     var bar = el(doc, "div", "za-composer-bar");
     var scopeSelect = el(doc, "select", "za-select za-select-scope");
     scopeSelect.title = "What the AI reads: this paper, or every paper in a collection";
-    var sourceSelect = el(doc, "select", "za-select");
+    var sourceSelect = el(doc, "select", "za-select za-select-source");
     sourceSelect.title = "Send the paper as Markdown text, or as the original PDF file";
     var modelSelect = el(doc, "select", "za-select za-select-model");
     modelSelect.title = "Model";
-    var spacer = el(doc, "span", "za-spacer");
+    modelSelect.setAttribute("aria-label", "Select conversation model");
+    var contextTools = el(doc, "div", "za-context-tools");
+    var replyTools = el(doc, "div", "za-reply-tools");
     var saveButton = iconButton(doc, "save", "Summarize this round into a Markdown note");
     var sendButton = iconButton(doc, "send", "Send (Enter)", "za-send");
-    bar.append(scopeSelect, sourceSelect, modelSelect, spacer, saveButton, sendButton);
+    contextTools.append(scopeSelect, sourceSelect, saveButton);
+    replyTools.append(modelSelect, sendButton);
+    bar.append(contextTools, replyTools);
     composer.append(pills, input, bar);
     var status = el(doc, "div", "za-status");
     chat.append(transcript, composer, status);
@@ -322,13 +444,12 @@ var ZoteroAssistantPane = (function () {
 
     function fillModels(current) {
       modelSelect.replaceChildren();
-      Zotero.ZoteroAssistant.getProfiles().forEach(function (profile) {
-        var label = profile.name + (profile.pdf ? " · PDF" : "") + (profile.hasKey ? "" : " (no key)");
-        var node = option(profile.id, label);
-        node.title = profile.providerLabel + " · " + profile.model;
+      Zotero.ZoteroAssistant.modelChoices().forEach(function (choice) {
+        var node = option(JSON.stringify([choice.id, choice.slug]), choice.label);
+        node.title = choice.slug;
         modelSelect.appendChild(node);
+        if (choice.id === current.profileId && choice.slug === current.model) node.selected = true;
       });
-      modelSelect.value = current.profileId;
     }
 
     function fillControls() {
@@ -417,6 +538,7 @@ var ZoteroAssistantPane = (function () {
       var current = session();
       sendButton.replaceChildren(icon(doc, current.busy ? "stop" : "send"));
       sendButton.title = current.busy ? "Stop (Esc)" : "Send (Enter)";
+      sendButton.setAttribute("aria-label", sendButton.title);
       sendButton.classList.toggle("is-busy", current.busy);
       saveButton.disabled = current.busy;
       newButton.disabled = current.busy;
@@ -448,8 +570,8 @@ var ZoteroAssistantPane = (function () {
           "div",
           "za-empty-hint",
           collection
-            ? "Every paper in the collection is sent with your question."
-            : "The whole paper is sent with your question. A text selection in the reader is included too.",
+            ? "Every paper in the collection is sent with your question. Answers are generated and can be wrong."
+            : "The whole paper is sent with your question. A text selection in the reader is included too. Answers are generated and can be wrong.",
         ),
       );
       var prompts = collection
@@ -653,9 +775,24 @@ var ZoteroAssistantPane = (function () {
       return loading;
     }
 
+    function paintAccount() {
+      var info = Zotero.ZoteroAssistant.chatgptStatus();
+      if (info.sharing) {
+        accountButton.textContent = info.email ? "ChatGPT · " + info.email : "ChatGPT plan";
+        accountButton.title = "Using your ChatGPT plan. Opens ChatGPT usage settings.";
+      } else if (info.signedIn) {
+        accountButton.textContent = "Allow ChatGPT plan";
+        accountButton.title = "Signed in, but plan usage is not allowed yet.";
+      } else {
+        accountButton.textContent = "Continue with ChatGPT";
+        accountButton.title = "Sign in with ChatGPT and use your plan for answers.";
+      }
+    }
+
     function sync() {
       fillControls();
       paintHeader();
+      paintAccount();
       paintPills();
       repaint();
       return refresh();
@@ -973,7 +1110,11 @@ var ZoteroAssistantPane = (function () {
       view.token += 1;
       views.delete(view);
       session().draft = input.value;
+      if (view.releaseScroll) view.releaseScroll();
     }
+
+    installScrollLock(root, view);
+    paintAccount();
 
     function changeScope(value) {
       session().draft = input.value;
@@ -984,6 +1125,25 @@ var ZoteroAssistantPane = (function () {
       });
     }
 
+    accountButton.addEventListener("click", async function () {
+      var info = Zotero.ZoteroAssistant.chatgptStatus();
+      if (info.sharing) {
+        Zotero.launchURL("https://chatgpt.com/#settings");
+        return;
+      }
+      accountButton.disabled = true;
+      setStatus(info.signedIn ? "Allow ChatGPT plan usage in the browser…" : "Waiting for ChatGPT in the browser…");
+      try {
+        await Zotero.ZoteroAssistant.signInChatGPT();
+        setStatus("Signed in. Answers now use your ChatGPT plan.");
+        sync();
+      } catch (error) {
+        setStatus(error && error.message ? error.message : String(error), true);
+      } finally {
+        accountButton.disabled = false;
+        paintAccount();
+      }
+    });
     newButton.addEventListener("click", function () {
       var target = session();
       if (target.busy) return;
@@ -1027,8 +1187,8 @@ var ZoteroAssistantPane = (function () {
     });
     modelSelect.addEventListener("change", function () {
       if (!modelSelect.value) return;
-      Zotero.ZoteroAssistant.setActiveProfile(modelSelect.value);
-      var picked = Zotero.ZoteroAssistant.getProfile(modelSelect.value);
+      var choice = JSON.parse(modelSelect.value);
+      var picked = Zotero.ZoteroAssistant.selectModel(choice[0], choice[1]);
       if (prefs().source === "pdf" && !picked.pdf) {
         Zotero.ZoteroAssistant.setSource("markdown");
         Zotero.ZoteroAssistant.setActiveProfile(picked.id);

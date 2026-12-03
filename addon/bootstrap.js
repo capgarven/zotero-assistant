@@ -20,6 +20,7 @@ async function startup({ id, version, rootURI }) {
   const files = [
     "content/scripts/util.js",
     "content/scripts/context.js",
+    "content/scripts/chatgpt.js",
     "content/scripts/ai.js",
     "content/scripts/notes.js",
     "content/scripts/pane.js",

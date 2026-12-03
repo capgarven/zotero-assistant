@@ -1,0 +1,270 @@
+#zotero-prefpane-zassistant {
+  --zap-ink: var(--fill-primary, #1d1d1f);
+  --zap-muted: var(--fill-secondary, #595959);
+  --zap-line: var(--fill-quarternary, color-mix(in srgb, var(--zap-ink) 14%, transparent));
+  --zap-card: var(--fill-quinary, color-mix(in srgb, var(--zap-ink) 4%, transparent));
+  --zap-accent: var(--color-accent, var(--accent-blue, #0a64c8));
+  --zap-radius: 10px;
+  --zap-gap: 8px;
+  --zap-pad-block: 10px;
+  --zap-pad-inline: 14px;
+  --zap-label: 9.5rem;
+  container: zap / inline-size;
+  min-inline-size: 0;
+  max-inline-size: 46rem;
+  color: var(--zap-ink);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  #zotero-prefpane-zassistant {
+    --zap-ink: var(--fill-primary, #f5f5f7);
+    --zap-muted: var(--fill-secondary, #b4b4b9);
+    --zap-accent: var(--color-accent, var(--accent-blue, #4c9aff));
+  }
+}
+
+#zotero-prefpane-zassistant *,
+#zotero-prefpane-zassistant *::before,
+#zotero-prefpane-zassistant *::after {
+  box-sizing: border-box;
+}
+
+.zap-section,
+.zap-card,
+.zap-row,
+.zap-field,
+.zap-inline,
+.zap-list,
+.zap-hint,
+.zap-status,
+#zotero-prefpane-zassistant input,
+#zotero-prefpane-zassistant select,
+#zotero-prefpane-zassistant textarea {
+  min-inline-size: 0;
+}
+
+.zap-section {
+  margin: 0 0 22px;
+  padding: 0;
+}
+
+.zap-section h2 {
+  margin-block: 0 4px;
+}
+
+.zap-lede {
+  margin: 0 0 10px;
+  color: var(--zap-muted);
+  line-height: 1.45;
+}
+
+.zap-subhead {
+  margin: 14px 0 6px;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--zap-muted);
+}
+
+.zap-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius);
+  background: var(--zap-card);
+}
+
+.zap-card + .zap-card {
+  margin-top: 10px;
+}
+
+/* Compact width first: label above control. */
+.zap-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px var(--zap-gap);
+  align-items: center;
+  padding: var(--zap-pad-block) var(--zap-pad-inline);
+}
+
+.zap-row + .zap-row {
+  border-top: 1px solid var(--zap-line);
+}
+
+.zap-label {
+  margin: 0;
+  font-weight: 500;
+}
+
+span.zap-label:empty {
+  display: none;
+}
+
+.zap-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zap-inline,
+.zap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zap-gap);
+}
+
+.zap-inline {
+  flex-direction: row;
+}
+
+.zap-inline > input {
+  flex: 1 1 12rem;
+}
+
+.zap-list {
+  flex-direction: column;
+}
+
+.zap-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zap-gap);
+}
+
+#zotero-prefpane-zassistant button,
+#zotero-prefpane-zassistant checkbox,
+#zotero-prefpane-zassistant menulist {
+  margin: 0;
+}
+
+#zotero-prefpane-zassistant button {
+  flex: none;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.zap-field > input,
+.zap-inline > input,
+#za-profiles,
+#za-prompt {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.zap-menu {
+  align-self: stretch;
+  max-inline-size: 100%;
+}
+
+input.zap-number {
+  inline-size: 7rem;
+}
+
+#za-profiles {
+  min-block-size: 8.5rem;
+}
+
+#za-prompt {
+  display: block;
+  min-block-size: 8rem;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.zap-hint,
+.zap-status {
+  margin: 0;
+  color: var(--zap-muted);
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.zap-inline > .zap-status {
+  flex: 1 1 10rem;
+}
+
+.zap-code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--zap-card);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 0.95em;
+  user-select: all;
+}
+
+#zotero-prefpane-zassistant input:focus-visible,
+#zotero-prefpane-zassistant select:focus-visible,
+#zotero-prefpane-zassistant textarea:focus-visible {
+  outline: 2px solid var(--zap-accent);
+  outline-offset: 1px;
+}
+
+/* Regular width: trailing-aligned label column, as in macOS forms. */
+@container zap (min-width: 520px) {
+  .zap-row {
+    grid-template-columns: var(--zap-label) minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .zap-row-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zap-label {
+    justify-self: end;
+    text-align: end;
+  }
+
+  /* XUL labels (Provider) have no text baseline shared with the menulist beside them. */
+  .zap-label[value] {
+    align-self: center;
+  }
+
+  span.zap-label:empty {
+    display: block;
+  }
+
+  .zap-menu {
+    align-self: flex-start;
+    min-inline-size: 14rem;
+  }
+
+  .zap-list {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  #za-profiles {
+    flex: 1 1 auto;
+  }
+
+  .zap-list-actions {
+    flex-direction: column;
+  }
+
+  .zap-row-wide .zap-actions + .zap-status {
+    margin-top: 2px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  #zotero-prefpane-zassistant {
+    --zap-line: color-mix(in srgb, var(--zap-ink) 45%, transparent);
+    --zap-muted: var(--zap-ink);
+  }
+}
+
+@media (forced-colors: active) {
+  .zap-card {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  #zotero-prefpane-zassistant input:focus-visible,
+  #zotero-prefpane-zassistant select:focus-visible,
+  #zotero-prefpane-zassistant textarea:focus-visible {
+    outline-color: Highlight;
+  }
+}

@@ -1,79 +1,137 @@
 <linkset>
   <html:link rel="localization" href="zotero-assistant.ftl"/>
 </linkset>
-<vbox id="zotero-prefpane-zassistant" onload="Zotero.ZoteroAssistant.onPrefsLoad(event)">
-  <groupbox>
+<vbox id="zotero-prefpane-zassistant" class="zap" onload="Zotero.ZoteroAssistant.onPrefsLoad(event)">
+  <groupbox class="zap-section">
+    <label><html:h2>ChatGPT</html:h2></label>
+    <description id="za-chatgpt-help" class="zap-lede">
+      Sign in with a ChatGPT account to answer from that plan. Zassistant does not see your ChatGPT conversations. The paper you ask about is sent to OpenAI for that answer.
+    </description>
+    <html:div class="zap-card">
+      <html:div class="zap-row zap-row-wide">
+        <html:div class="zap-actions" role="group" aria-label="ChatGPT account" aria-describedby="za-chatgpt-help">
+          <button id="za-chatgpt" label="Continue with ChatGPT"/>
+          <button id="za-chatgpt-out" label="Sign out"/>
+          <button id="za-chatgpt-usage" label="Manage usage"/>
+        </html:div>
+        <description id="za-chatgpt-status" class="zap-status" role="status" aria-live="polite"/>
+      </html:div>
+    </html:div>
+  </groupbox>
+
+  <groupbox class="zap-section">
     <label><html:h2>Models</html:h2></label>
-    <description style="margin-bottom: 8px; color: var(--fill-secondary);">
+    <description id="za-models-help" class="zap-lede">
       Save as many models as you need, each with its own endpoint, model, and secret. Switch between them in the pane. When the source is PDF, Zassistant answers with a model that has "Reads PDF files" checked.
     </description>
-    <hbox align="start">
-      <html:select id="za-profiles" size="7" style="width: 300px; min-height: 130px"/>
-      <vbox style="margin-left: 8px">
-        <button id="za-add" label="Add"/>
-        <button id="za-remove" label="Remove"/>
-      </vbox>
-    </hbox>
-    <hbox align="center" style="margin-top: 12px">
-      <label value="Name" style="width: 110px"/>
-      <html:input id="za-name" type="text" style="width: 420px"/>
-    </hbox>
-    <hbox align="center" style="margin-top: 8px">
-      <label value="Provider" style="width: 110px"/>
-      <menulist id="za-provider">
-        <menupopup>
-          <menuitem label="DeepSeek" value="deepseek"/>
-          <menuitem label="OpenAI" value="openai"/>
-          <menuitem label="Qwen" value="qwen"/>
-          <menuitem label="Kimi" value="kimi"/>
-          <menuitem label="Gemini" value="gemini"/>
-          <menuitem label="Custom" value="custom"/>
-        </menupopup>
-      </menulist>
-    </hbox>
-    <hbox align="center" style="margin-top: 8px">
-      <label value="Endpoint" style="width: 110px"/>
-      <html:input id="za-endpoint" type="text" style="width: 420px"/>
-    </hbox>
-    <hbox align="center" style="margin-top: 8px">
-      <label value="Model" style="width: 110px"/>
-      <html:input id="za-model" type="text" style="width: 420px"/>
-    </hbox>
-    <label id="za-model-hint" value="" style="margin-left: 114px; color: var(--fill-secondary);"/>
-    <hbox align="center" style="margin-top: 8px">
-      <label value="Secret" style="width: 110px"/>
-      <html:input id="za-secret" type="password" style="width: 420px"/>
-    </hbox>
-    <hbox align="center" style="margin-top: 8px">
-      <label value="Temperature" style="width: 110px"/>
-      <html:input id="za-temperature" type="number" min="0" max="2" step="0.1" style="width: 120px"/>
-      <button id="za-test" label="Test" style="margin-left: 12px"/>
-      <label id="za-status" value="" style="margin-left: 8px"/>
-    </hbox>
-    <hbox align="center" style="margin-top: 8px">
-      <label value="" style="width: 110px"/>
-      <checkbox id="za-pdf" label="Reads PDF files"/>
-    </hbox>
-    <description id="za-pdf-hint" style="margin-left: 114px; color: var(--fill-secondary);"/>
+    <html:div class="zap-card">
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-profiles">Saved models</html:label>
+        <html:div class="zap-field zap-list">
+          <html:select id="za-profiles" size="7" aria-describedby="za-models-help"/>
+          <html:div class="zap-list-actions" role="group" aria-label="Saved models">
+            <button id="za-add" label="Add"/>
+            <button id="za-remove" label="Remove"/>
+          </html:div>
+        </html:div>
+      </html:div>
+    </html:div>
+
+    <html:h3 class="zap-subhead" id="za-model-heading">Selected model</html:h3>
+    <html:div class="zap-card" role="group" aria-labelledby="za-model-heading">
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-name">Name</html:label>
+        <html:div class="zap-field">
+          <html:input id="za-name" type="text" autocomplete="off" spellcheck="false"/>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <label class="zap-label" value="Provider" control="za-provider"/>
+        <html:div class="zap-field">
+          <menulist id="za-provider" class="zap-menu">
+            <menupopup>
+              <menuitem label="ChatGPT" value="chatgpt"/>
+              <menuitem label="DeepSeek" value="deepseek"/>
+              <menuitem label="OpenAI" value="openai"/>
+              <menuitem label="Qwen" value="qwen"/>
+              <menuitem label="Kimi" value="kimi"/>
+              <menuitem label="Gemini" value="gemini"/>
+              <menuitem label="Custom" value="custom"/>
+            </menupopup>
+          </menulist>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-endpoint">Endpoint</html:label>
+        <html:div class="zap-field">
+          <html:input id="za-endpoint" type="text" inputmode="url" autocomplete="off" spellcheck="false"/>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-model">Model</html:label>
+        <html:div class="zap-field">
+          <html:input id="za-model" type="text" autocomplete="off" spellcheck="false" aria-describedby="za-model-hint"/>
+          <description id="za-model-hint" class="zap-hint"/>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-secret">Secret</html:label>
+        <html:div class="zap-field">
+          <html:input id="za-secret" type="password" autocomplete="off" spellcheck="false"/>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-temperature">Temperature</html:label>
+        <html:div class="zap-field">
+          <html:input id="za-temperature" class="zap-number" type="number" min="0" max="2" step="0.1" inputmode="decimal"/>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <html:span class="zap-label" aria-hidden="true"/>
+        <html:div class="zap-field">
+          <checkbox id="za-pdf" label="Reads PDF files" aria-describedby="za-pdf-hint"/>
+          <description id="za-pdf-hint" class="zap-hint"/>
+        </html:div>
+      </html:div>
+      <html:div class="zap-row">
+        <html:span class="zap-label" aria-hidden="true"/>
+        <html:div class="zap-field zap-inline">
+          <button id="za-test" label="Test" aria-describedby="za-status"/>
+          <description id="za-status" class="zap-status" role="status" aria-live="polite"/>
+        </html:div>
+      </html:div>
+    </html:div>
   </groupbox>
-  <groupbox>
+
+  <groupbox class="zap-section">
     <label><html:h2>Prompt</html:h2></label>
-    <description style="margin-bottom: 6px; color: var(--fill-secondary);">
+    <description id="za-prompt-help" class="zap-lede">
       This instruction is sent with the paper or collection. The source picker in the pane chooses what follows it: the paper converted to Markdown, or the original PDF file.
     </description>
-    <html:textarea id="za-prompt" rows="7" style="width: 100%"/>
+    <html:div class="zap-card">
+      <html:div class="zap-row zap-row-wide">
+        <html:textarea id="za-prompt" rows="7" aria-label="Prompt" aria-describedby="za-prompt-help"/>
+      </html:div>
+    </html:div>
   </groupbox>
-  <groupbox>
+
+  <groupbox class="zap-section">
     <label><html:h2>Markdown conversion</html:h2></label>
-    <description style="margin-bottom: 6px; color: var(--fill-secondary);">
-      The Markdown source converts each PDF with MarkItDown, which runs in Python 3.10 or newer. Install it with: python3 -m pip install 'markitdown[pdf]'. Leave the path empty to find Python automatically, or click Detect.
+    <description id="za-python-help" class="zap-lede">
+      The Markdown source converts each PDF with MarkItDown, which runs in Python 3.10 or newer. Install it with <html:code class="zap-code">python3 -m pip install 'markitdown[pdf]'</html:code>. Leave the path empty to find Python automatically, or click Detect.
     </description>
-    <hbox align="center">
-      <label value="Python" style="width: 110px"/>
-      <html:input id="za-python" type="text" placeholder="Find automatically" style="width: 420px"/>
-      <button id="za-python-browse" label="Browse…" style="margin-left: 8px"/>
-      <button id="za-python-detect" label="Detect"/>
-    </hbox>
-    <description id="za-python-status" style="margin-left: 114px; margin-top: 4px; color: var(--fill-secondary);"/>
+    <html:div class="zap-card">
+      <html:div class="zap-row">
+        <html:label class="zap-label" for="za-python">Python</html:label>
+        <html:div class="zap-field">
+          <html:div class="zap-inline">
+            <html:input id="za-python" type="text" placeholder="Find automatically" autocomplete="off" spellcheck="false" aria-describedby="za-python-status za-python-help"/>
+            <button id="za-python-browse" label="Browse…"/>
+            <button id="za-python-detect" label="Detect"/>
+          </html:div>
+          <description id="za-python-status" class="zap-status" role="status" aria-live="polite"/>
+        </html:div>
+      </html:div>
+    </html:div>
   </groupbox>
 </vbox>

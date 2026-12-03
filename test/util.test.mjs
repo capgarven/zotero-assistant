@@ -27,6 +27,24 @@ test("parses server-sent events across chunk boundaries", () => {
   assert.equal(util.readStreamDelta(split.events[1]).done, true);
 });
 
+test("reads Responses API stream events", () => {
+  const raw = [
+    'event: response.output_text.delta',
+    'data: {"type":"response.output_text.delta","delta":"Hello"}',
+    "",
+    'data: {"type":"response.completed"}',
+    "",
+    "",
+  ].join("\n");
+  const parsed = util.extractSSEEvents(raw);
+  assert.equal(util.readResponseEvent(parsed.events[0]).content, "Hello");
+  assert.equal(util.readResponseEvent(parsed.events[1]).completed, true);
+  const failed = util.readResponseEvent(
+    '{"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}}',
+  );
+  assert.match(failed.error, /plan limit/);
+});
+
 test("renders markdown without executing html", () => {
   const html = util.renderMarkdown(
     '# 标题\n\n<script>alert(1)</script>\n\n**要点** 与 `code`\n\n- 一条\n\n[安全](https://example.com)\n\n[坏](javascript:alert(1))\n\n![图](https://example.com/a.png)\n\n```js\nalert(1)\n```\n\n| 列 | 值 |\n| --- | --- |\n| A | 1 |\n',

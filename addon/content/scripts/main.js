@@ -8,6 +8,7 @@ var ZoteroAssistantMain = (function () {
 
   var PRESETS = [
     { id: "deepseek", label: "DeepSeek", apiBase: "https://api.deepseek.com/chat/completions", model: "deepseek-v4-pro", models: ["deepseek-v4-pro", "deepseek-flash"], pdf: "" },
+    { id: "chatgpt", label: "ChatGPT", apiBase: "https://api.openai.com/v1/responses", model: "", models: [], pdf: "file" },
     { id: "openai", label: "OpenAI", apiBase: "https://api.openai.com/v1/chat/completions", model: "gpt-6.1-sol", models: ["gpt-6.1-sol", "gpt-6-luna"], pdf: "file" },
     { id: "qwen", label: "Qwen", apiBase: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen3.8-max", models: ["qwen3.8-max", "qwen3.8-flash", "qwen3.7-plus"], pdf: "file" },
     { id: "kimi", label: "Kimi", apiBase: "https://api.moonshot.ai/v1/chat/completions", model: "kimi-k3", models: ["kimi-k3", "kimi-k3.1-pro"], pdf: "extract" },
@@ -173,8 +174,9 @@ var ZoteroAssistantMain = (function () {
     var secrets = readSecrets();
     return readProfiles().map(function (profile) {
       var copy = Object.assign({}, profile);
-      copy.hasKey = !!secrets[profile.id] || isLocal(profile.apiBase);
+      copy.hasKey = !!secrets[profile.id] || isLocal(profile.apiBase) || (profile.provider === "chatgpt" && chatgptSharing());
       copy.providerLabel = presetById(profile.provider).label;
+      copy.modelLabel = profile.provider === "chatgpt" ? ZoteroAssistantChatGPT.labelFor(profile.model) : "";
       return copy;
     });
   }
@@ -252,6 +254,7 @@ var ZoteroAssistantMain = (function () {
       temperature: profile.temperature,
       supportsPdf: !!profile.pdf,
       pdfTransport: profile.pdf ? (preset.pdf === "extract" ? "extract" : "file") : "",
+      wire: preset.id === "chatgpt" ? "responses" : "chat",
       localEndpoint: isLocal(profile.apiBase || preset.apiBase),
       maxContextChars: reading.maxContextChars,
       prompt: reading.prompt,
@@ -264,8 +267,17 @@ var ZoteroAssistantMain = (function () {
     return prefsFor(profileById(activeProfileId()));
   }
 
+  function chatgptSharing() {
+    try {
+      return ZoteroAssistantChatGPT.status().sharing;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function usable(profile, secrets) {
     var preset = presetById(profile.provider);
+    if (profile.provider === "chatgpt") return !!(chatgptSharing() && (profile.model || preset.model));
     var base = profile.apiBase || preset.apiBase;
     return !!(base && (profile.model || preset.model) && (secrets[profile.id] || isLocal(base)));
   }
@@ -331,6 +343,93 @@ var ZoteroAssistantMain = (function () {
 
   function setPython(path) {
     writePref("python", String(path || "").trim());
+  }
+
+  function chatgptProfile() {
+    return (
+      readProfiles().find(function (profile) {
+        return profile.provider === "chatgpt";
+      }) || null
+    );
+  }
+
+  function modelChoices() {
+    var catalog = ZoteroAssistantChatGPT.cachedModels();
+    return getProfiles().flatMap(function (profile) {
+      if (profile.provider === "chatgpt" && catalog.length) {
+        return catalog.map(function (model) {
+          return { id: profile.id, slug: model.slug, label: "ChatGPT · " + model.displayName };
+        });
+      }
+      var label = profile.provider === "chatgpt" ? "ChatGPT · " + (profile.model || "sign in")
+        : profile.name + (profile.pdf ? " · PDF" : "") + (profile.hasKey ? "" : " (no key)");
+      return [{ id: profile.id, slug: profile.model, label: label }];
+    });
+  }
+
+  function selectModel(id, slug) {
+    var profile = profileById(id);
+    if (profile.provider === "chatgpt" && profile.model !== slug) {
+      if (!ZoteroAssistantChatGPT.cachedModels().some(function (entry) { return entry.slug === slug; })) {
+        throw new Error("This model is no longer listed for your ChatGPT account.");
+      }
+      profile.model = slug;
+      saveProfile(profile);
+    }
+    setActiveProfile(id);
+    return profile;
+  }
+
+  async function refreshChatGPTModels() {
+    var models = await ZoteroAssistantChatGPT.listModels();
+    var profile = chatgptProfile();
+    if (!profile) return models;
+    var slugs = models.map(function (model) {
+      return model.slug;
+    });
+    if (profile.model && slugs.indexOf(profile.model) !== -1) return models;
+    if (!models.length) return models;
+    profile.model = models[0].slug;
+    profile.name = "ChatGPT";
+    saveProfile(profile);
+    return models;
+  }
+
+  async function signInChatGPT() {
+    var info = await ZoteroAssistantChatGPT.signIn();
+    var models = [];
+    try {
+      models = await ZoteroAssistantChatGPT.listModels();
+    } catch (error) {
+      ZoteroAssistantUtil.log("chatgpt models failed", error);
+    }
+    var profile = chatgptProfile();
+    var slug = profile && models.some(function (m) { return m.slug === profile.model; })
+      ? profile.model : (models[0] && models[0].slug) || (profile && profile.model) || "";
+    if (!profile) profile = addProfile("chatgpt");
+    saveProfile({
+      id: profile.id,
+      name: info.name ? "ChatGPT · " + info.name : "ChatGPT",
+      provider: "chatgpt",
+      apiBase: presetById("chatgpt").apiBase,
+      model: slug,
+      temperature: profile.temperature,
+      pdf: true,
+      apiKey: "",
+    });
+    setActiveProfile(profile.id);
+    return info;
+  }
+
+  async function signOutChatGPT() {
+    await ZoteroAssistantChatGPT.signOut();
+    var profile = chatgptProfile();
+    if (profile && String(readPref("activeProfile", "")) === profile.id) {
+      var next = readProfiles().find(function (entry) {
+        return entry.id !== profile.id;
+      });
+      if (next) setActiveProfile(next.id);
+    }
   }
 
   function installWindow(win) {
@@ -458,6 +557,7 @@ var ZoteroAssistantMain = (function () {
     Zotero.PreferencePanes.register({
       pluginID: PLUGIN_ID,
       src: "chrome://zoteroassistant/content/preferences.xhtml",
+      stylesheets: ["chrome://zoteroassistant/content/preferences.css"],
       label: "Zassistant",
       image: "chrome://zoteroassistant/content/icons/pane-20.svg",
     });
@@ -490,8 +590,14 @@ var ZoteroAssistantMain = (function () {
     Zotero.getMainWindows().forEach(installWindow);
     ZoteroAssistantUtil.log(
       "startup, " + readProfiles().length + " models, active " + activeProfileId() +
-        ", math " + (typeof ZoteroAssistantKatex !== "undefined" && ZoteroAssistantKatex ? "on" : "off"),
+        ", math " + (typeof ZoteroAssistantKatex !== "undefined" && ZoteroAssistantKatex ? "on" : "off") +
+        ", chatgpt " + (chatgptSharing() ? "on" : "off"),
     );
+    if (chatgptSharing()) {
+      refreshChatGPTModels().catch(function (error) {
+        ZoteroAssistantUtil.log("chatgpt models failed", error);
+      });
+    }
     var python = getPython();
     (python ? ZoteroAssistantContext.checkPython(python) : ZoteroAssistantContext.detectPython()).then(
       function (result) {
@@ -529,6 +635,8 @@ var ZoteroAssistantMain = (function () {
     removeProfile: removeProfile,
     activeProfileId: activeProfileId,
     setActiveProfile: setActiveProfile,
+    modelChoices: modelChoices,
+    selectModel: selectModel,
     prefsForProfile: function (id) {
       return prefsFor(profileById(id));
     },
@@ -537,6 +645,12 @@ var ZoteroAssistantMain = (function () {
     setPrompt: setPrompt,
     getPython: getPython,
     setPython: setPython,
+    chatgptStatus: function () {
+      return ZoteroAssistantChatGPT.status();
+    },
+    signInChatGPT: signInChatGPT,
+    signOutChatGPT: signOutChatGPT,
+    refreshChatGPTModels: refreshChatGPTModels,
     checkPython: function (path) {
       return path ? ZoteroAssistantContext.checkPython(path) : ZoteroAssistantContext.detectPython();
     },

@@ -221,13 +221,126 @@ var ZoteroAssistantAI = (function () {
     return error;
   }
 
+  function responseContent(part) {
+    if (!part) return [];
+    if (typeof part === "string") return [{ type: "input_text", text: part }];
+    if (!Array.isArray(part)) return [{ type: "input_text", text: ZoteroAssistantUtil.textOf(part) }];
+    return part
+      .map(function (item) {
+        if (!item) return null;
+        if (item.type === "text") return { type: "input_text", text: item.text || "" };
+        if (item.type === "file" && item.file) {
+          return { type: "input_file", filename: item.file.filename, file_data: item.file.file_data };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }
+
+  function responsesPayload(messages, model) {
+    var instructions = [];
+    var input = [];
+    (messages || []).forEach(function (message) {
+      if (!message) return;
+      if (message.role === "system") {
+        var system = ZoteroAssistantUtil.textOf(message.content);
+        if (system) instructions.push(system);
+        return;
+      }
+      var role = message.role === "assistant" ? "assistant" : "user";
+      var content = responseContent(message.content);
+      if (!content.length) return;
+      input.push(content.length === 1 && content[0].type === "input_text" ? { role: role, content: content[0].text } : { role: role, content: content });
+    });
+    return { model: model, instructions: instructions.join("\n\n"), input: input, store: false, stream: true };
+  }
+
+  function responseState(raw) {
+    var parsed = ZoteroAssistantUtil.extractSSEEvents(String(raw || "") + "\n\n");
+    var state = { content: "", reasoning: "", completed: false, error: "" };
+    parsed.events.forEach(function (event) {
+      var delta = ZoteroAssistantUtil.readResponseEvent(event);
+      if (!delta || delta.ignore) return;
+      if (delta.error) state.error = delta.error;
+      if (delta.content) state.content += delta.content;
+      if (delta.reasoning) state.reasoning += delta.reasoning;
+      if (delta.completed) state.completed = true;
+    });
+    return state;
+  }
+
+  async function requestResponses(options, refreshed) {
+    var token = await ZoteroAssistantChatGPT.accessToken(refreshed ? { force: true } : null);
+    var sent = { content: "", reasoning: "" };
+    function emit(state) {
+      var contentDelta = state.content.indexOf(sent.content) === 0 ? state.content.slice(sent.content.length) : "";
+      var reasoningDelta = state.reasoning.indexOf(sent.reasoning) === 0 ? state.reasoning.slice(sent.reasoning.length) : "";
+      sent.content = state.content;
+      sent.reasoning = state.reasoning;
+      if (options.onDelta && (contentDelta || reasoningDelta)) options.onDelta({ content: contentDelta, reasoning: reasoningDelta });
+    }
+    var xhr;
+    try {
+      if (options.signal && options.signal.aborted) throw aborted();
+      xhr = await Zotero.HTTP.request("POST", "https://api.openai.com/v1/responses", {
+        body: JSON.stringify(responsesPayload(options.messages, options.prefs.model)),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        responseType: "text",
+        timeout: 0,
+        errorDelayMax: 0,
+        requestObserver: function (xmlhttp) {
+          xmlhttp.onprogress = function (event) {
+            var target = (event && event.target) || xmlhttp;
+            try {
+              if (target.timeout) target.timeout = 0;
+            } catch (error) {}
+            emit(responseState(textOfXhr(target)));
+          };
+        },
+        cancellerReceiver: function (cancel) {
+          if (!options.signal) return;
+          var stop = function () {
+            try {
+              cancel();
+            } catch (error) {}
+          };
+          if (options.signal.aborted) stop();
+          else options.signal.addEventListener("abort", stop, { once: true });
+        },
+      });
+    } catch (error) {
+      if (options.signal && options.signal.aborted) throw aborted();
+      if (ZoteroAssistantUtil.isAbortError(error)) throw error;
+      var failed = error && (error.xmlhttp || error.xhr);
+      var status = (failed && failed.status) || 0;
+      if (status === 401 && !refreshed) return requestResponses(options, true);
+      if (status) throw statusError(status, textOfXhr(failed));
+      throw new Error("Could not reach ChatGPT. Check the network and try again.");
+    }
+    var status = xhr.status || 0;
+    var raw = textOfXhr(xhr);
+    if (status === 401 && !refreshed) return requestResponses(options, true);
+    if (status < 200 || status >= 300) throw statusError(status, raw);
+    var state = responseState(raw);
+    emit(state);
+    ZoteroAssistantUtil.log("chatgpt response " + status + ", " + raw.length + " bytes, completed " + (state.completed ? "yes" : "no"));
+    if (state.error) throw new Error(state.error);
+    if (!state.completed) throw new Error("The response stopped before it finished.");
+    if (!state.content && !state.reasoning) throw new Error(emptyReplyMessage(status, raw));
+    return { content: state.content, reasoning: state.reasoning };
+  }
+
   async function completeOnce(options) {
+    if (options.prefs && options.prefs.wire === "responses") return requestResponses(options, false);
     return requestChat(options);
   }
 
   async function complete(options) {
+    if (options.prefs && options.prefs.wire === "responses" && !ZoteroAssistantChatGPT.status().sharing) {
+      throw new Error("Sign in with ChatGPT and allow plan usage before using this model.");
+    }
     if (!options.prefs.model || !String(options.prefs.model).trim()) {
-      throw new Error("Set a model in Settings → Zassistant → Config.");
+      throw new Error(options.prefs && options.prefs.wire === "responses" ? "Sign in with ChatGPT to choose a model." : "Set a model in Settings → Zassistant → Config.");
     }
     try {
       return await completeOnce(options);

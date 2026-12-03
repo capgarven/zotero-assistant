@@ -5,7 +5,7 @@
   "description": "A Zotero pane for asking an AI about the document you are reading, and saving Markdown notes beside the PDF.",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/util.test.mjs"
+    "test": "node --test test/util.test.mjs test/chatgpt.test.mjs"
   },
   "license": "MIT",
   "engines": {

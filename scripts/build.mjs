@@ -203,6 +203,7 @@ const required = [
   "prefs.js",
   "content/pane.css",
   "content/preferences.xhtml",
+  "content/preferences.css",
   "content/scripts/util.js",
   "content/scripts/context.js",
   "content/scripts/ai.js",

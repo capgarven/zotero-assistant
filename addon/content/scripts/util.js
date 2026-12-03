@@ -93,6 +93,43 @@ var ZoteroAssistantUtil = (function () {
     };
   }
 
+  function responseFailure(code, message) {
+    if (code === "subscription_sharing_usage_limit_exceeded") {
+      return "The ChatGPT plan limit is reached. Manage usage in ChatGPT settings, then try again.";
+    }
+    if (code === "subscription_sharing_usage_unavailable") {
+      return "ChatGPT plan usage is not available for this account.";
+    }
+    return message || (code ? "The response failed (" + code + ")." : "The response failed.");
+  }
+
+  function readResponseEvent(data) {
+    if (data === "[DONE]") return { done: true, content: "", reasoning: "" };
+    var json;
+    try {
+      json = JSON.parse(data);
+    } catch (error) {
+      return { done: false, content: "", reasoning: "", ignore: true };
+    }
+    var type = String(json.type || "");
+    if (type === "response.output_text.delta") return { done: false, content: json.delta || "", reasoning: "" };
+    if (type === "response.reasoning_summary_text.delta" || type === "response.reasoning_text.delta") {
+      return { done: false, content: "", reasoning: json.delta || "" };
+    }
+    if (type === "response.completed") return { done: true, completed: true, content: "", reasoning: "" };
+    if (type === "response.failed" || type === "response.incomplete" || type === "error") {
+      var err = (json.response && json.response.error) || json.error || {};
+      return {
+        done: true,
+        error: responseFailure(err.code || type, typeof err.message === "string" ? err.message : ""),
+        content: "",
+        reasoning: "",
+      };
+    }
+    if (json.error) return readStreamDelta(data);
+    return { done: false, content: "", reasoning: "" };
+  }
+
   function truncate(text, max) {
     var value = String(text || "");
     var limit = Math.max(0, Number(max) || 0);
@@ -637,6 +674,7 @@ var ZoteroAssistantUtil = (function () {
     normalizeEndpoint: normalizeEndpoint,
     extractSSEEvents: extractSSEEvents,
     readStreamDelta: readStreamDelta,
+    readResponseEvent: readResponseEvent,
     truncate: truncate,
     tailText: tailText,
     fitContext: fitContext,
